@@ -1,6 +1,13 @@
 # UltraCompress
 
-[![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultracompress?label=release)](https://github.com/michael-berardi/ultracompress/releases/latest) [![MIT License](https://img.shields.io/github/license/michael-berardi/ultracompress)](LICENSE) ![Rust](https://img.shields.io/badge/built%20with-Rust-orange) ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)
+[![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultracompress?style=flat-square&label=release)](https://github.com/michael-berardi/ultracompress/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.85%2B-dea584?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
+[![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?style=flat-square)](#agent-adapters)
+
+**Deterministic local session compaction in milliseconds — zero LLM calls, nothing lost.**
+
+[Install](#install) · [First use](#first-use) · [Agent adapters](#agent-adapters) · [Representations and savings](#representations-and-savings) · [Privacy](#privacy) · [Benchmarks](docs/BENCHMARKS.md)
 
 UltraCompress compacts coding-agent conversations into deterministic briefs
 without a model call. A Rust CLI builds the brief; adapters connect it to Pi,
@@ -134,6 +141,8 @@ Use raw-history recall to find the original after the old cache expires.
 Local compaction makes no LLM call; that stage has no model API charge. Model
 requests before and after compaction, image inputs, and retrieval still have
 their normal provider costs.
+
+If UltraCompress kept a long session moving without paying for summary calls, starring the repo helps others with the same problem find it. Rough edges → [open an issue](https://github.com/michael-berardi/ultracompress/issues).
 
 ## History and evidence
 
@@ -272,5 +281,9 @@ checkout alone and are not product-wide performance guarantees.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the
 [MIT License](LICENSE). Keep raw sessions and credentials out of public issues.
+
+---
+
+**Works well with** [Gauss](https://github.com/michael-berardi/gauss) (minimal agent harness) · [Steak Pi](https://github.com/michael-berardi/steak-pi) (Pi subagents & compaction) · [Carl](https://github.com/michael-berardi/carl) (bot gateway) · [All projects →](https://github.com/michael-berardi)
 
 Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/ultracompress/): free, private, open-source tools for working with AI agents.
