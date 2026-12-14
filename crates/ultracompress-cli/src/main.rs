@@ -3,6 +3,8 @@
 //! Subcommands:
 //!   ultracompress plan        dry-run: policy decisions + token estimates, no frames
 //!   ultracompress compact     full compaction result (summary, details, stats)
+//!   ultracompress auto-compress  detect unrelated task shift and compact prior turns
+//!   ultracompress topic-shift    dry-run topic-shift decision without compacting
 //!   ultracompress transform   live-context snap frames per block
 //!   ultracompress recall      ranked lossless search over a raw session JSONL
 //!                              (Pi sessions and Claude Code transcripts;
@@ -25,6 +27,7 @@ use ultracompress_core::load::{load_session, read_stdin};
 use ultracompress_core::policy::{Policy, VisionMode};
 use ultracompress_core::recall::{search, RecallFormat, RecallOptions};
 use ultracompress_core::snap::{render_frames, SnapConfig};
+use ultracompress_core::topic_shift::{run_auto_compress, AutoCompressConfig, AutoCompressInput};
 
 fn die(msg: &str) -> ! {
     eprintln!("ultracompress: {msg}");
@@ -34,7 +37,7 @@ fn die(msg: &str) -> ! {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cmd = args.first().map(|s| s.as_str()).unwrap_or_else(|| {
-        die("usage: ultracompress <plan|compact|recall|stats|frames|version|update> [options]")
+        die("usage: ultracompress <plan|compact|auto-compress|topic-shift|recall|stats|frames|version|update> [options]")
     });
 
     match cmd {
@@ -43,6 +46,8 @@ fn main() {
         }
         "plan" => main_plan(&args[1..], true),
         "compact" => main_plan(&args[1..], false),
+        "auto-compress" => main_auto_compress(&args[1..], false),
+        "topic-shift" => main_auto_compress(&args[1..], true),
         "transform" => main_transform(&args[1..]),
         "recall" => main_recall(&args[1..]),
         "stats" => main_stats(&args[1..]),
@@ -78,6 +83,11 @@ struct Cli {
     summary_max: Option<usize>,
     label: String,
     recall: RecallOptions,
+    prompt: Option<String>,
+    dry_run: bool,
+    min_prior_tokens: Option<u64>,
+    threshold: Option<f64>,
+    min_savings_pct: Option<f64>,
 }
 
 fn parse_cli(args: &[String]) -> Cli {
@@ -99,6 +109,11 @@ fn parse_cli(args: &[String]) -> Cli {
         summary_max: None,
         label: "text".into(),
         recall: RecallOptions::default(),
+        prompt: None,
+        dry_run: false,
+        min_prior_tokens: None,
+        threshold: None,
+        min_savings_pct: None,
     };
     let mut i = 0;
     while i < args.len() {
@@ -182,6 +197,17 @@ fn parse_cli(args: &[String]) -> Cli {
             "--page" => c.page = val(&mut i).parse().unwrap_or_else(|_| die("bad number")),
             "--per-page" => c.per_page = val(&mut i).parse().unwrap_or_else(|_| die("bad number")),
             "--label" => c.label = val(&mut i),
+            "--prompt" => c.prompt = Some(val(&mut i)),
+            "--dry-run" => c.dry_run = true,
+            "--min-prior-tokens" => {
+                c.min_prior_tokens = Some(val(&mut i).parse().unwrap_or_else(|_| die("bad number")))
+            }
+            "--threshold" => {
+                c.threshold = Some(val(&mut i).parse().unwrap_or_else(|_| die("bad float")))
+            }
+            "--min-savings-pct" => {
+                c.min_savings_pct = Some(val(&mut i).parse().unwrap_or_else(|_| die("bad float")))
+            }
             other => die(&format!("unknown option '{other}'")),
         }
         i += 1;
@@ -467,5 +493,54 @@ fn main_frames(args: &[String]) {
             "archivedChars": r.archived_chars,
         }))
         .unwrap_or_else(|e| die(&e.to_string()))
+    );
+}
+
+fn main_auto_compress(args: &[String], force_dry_run: bool) {
+    let mut cli = parse_cli(args);
+    let (entries, tokens_before, settings) = load_entries(&cli);
+    apply_stdin_settings(&mut cli, &settings, args);
+
+    let new_prompt: String = cli
+        .prompt
+        .clone()
+        .or_else(|| stdin_setting(&settings, "newPrompt"))
+        .or_else(|| stdin_setting(&settings, "prompt"))
+        .unwrap_or_else(|| die("auto-compress requires --prompt TEXT or stdin \"newPrompt\""));
+
+    let mut cfg: AutoCompressConfig = stdin_setting(&settings, "autoCompress").unwrap_or_default();
+    if let Some(v) = cli.min_prior_tokens {
+        cfg.min_prior_tokens = v;
+    }
+    if let Some(v) = cli.threshold {
+        cfg.threshold = v;
+    }
+    if let Some(v) = cli.min_savings_pct {
+        cfg.min_savings_pct = v;
+    }
+
+    let dry_run =
+        force_dry_run || cli.dry_run || stdin_setting::<bool>(&settings, "dryRun").unwrap_or(false);
+
+    let input = AutoCompressInput {
+        entries,
+        new_prompt,
+        tokens_before,
+        previous_summary: stdin_setting(&settings, "previousSummary"),
+        policy: Some(cli.policy),
+        vision: Some(cli.vision),
+        model_vision: stdin_setting(&settings, "modelVision"),
+        summary_max_bytes: cli
+            .summary_max
+            .or(stdin_setting(&settings, "summaryMaxBytes"))
+            .map(|n| n.max(1024)),
+        dry_run,
+        auto_compress: cfg,
+    };
+
+    let result = run_auto_compress(&input).unwrap_or_else(|e| die(&e));
+    println!(
+        "{}",
+        serde_json::to_string(&result).unwrap_or_else(|e| die(&e.to_string()))
     );
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 - 2026-12-13
+
+- **Automatic topic-shift compression (`ultracompress auto-compress`, `ultracompress topic-shift`, `crates/ultracompress-core/src/topic_shift.rs`).** Adds deterministic two-sided topic-shift detection that folds stale prior context (`keep:0`) into a compact VCC brief with lossless recall whenever a new prompt starts an unrelated task and saves at least 25% tokens. Tuned across 500 adversarial cases to 0.00% false-positive rate (290/290 TN) and 98.1% recall (206/210 TP).
+- **Pi extension 0.8.0 (`extension/src/auto-compress.ts`, `extension/index.ts`).** Automatically compresses unrelated prior context on `before_agent_start` (with native `ctx.compact` plus virtual compaction fallback below Pi's `keepRecentTokens` floor) and emits `ultracompress:auto_compact`.
+- **Hermes adapter 0.7.0 (`hermes/ultracompress/__init__.py`).** Adds `auto_compress` settings and `auto_compress_turns()` using `ultracompress auto-compress` with automatic archive retention for recall.
+
 ## 0.8.3 (2026-11-27) — Privacy documentation split and local-data retention
 
 CLI and core 0.8.3; Pi adapter 0.7.1, Claude Code plugin 0.6.2 and Hermes

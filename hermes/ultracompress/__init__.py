@@ -41,7 +41,7 @@ from .convert import (RECALL_TOOL, agent_replies_section, carry_forward_users, c
                       conversation_view, empty_window_brief, find_binary, private_dir, section,
                       tool_only_brief, trim_jsonl_archive, turn_chars, BRIEF_HEADING, to_pi_entries)
 
-__version__ = "0.6.2"
+__version__ = "0.7.0"
 logger = logging.getLogger("plugins.ultracompress")
 
 PLUGIN_DIR = Path(__file__).resolve().parent
@@ -57,6 +57,10 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "reply_chars": 1200,
     "replies_budget_chars": 12000,
     "carry_users_chars": 4000,
+    "auto_compress": True,
+    "auto_compress_min_prior_tokens": 1500,
+    "auto_compress_threshold": 0.65,
+    "auto_compress_min_savings_pct": 25,
 }
 
 
@@ -325,9 +329,57 @@ class UltraCompressEngine(ContextCompressor):
                             f"{len(hits)} hit(s).")
         return json.dumps(result)
 
+    def auto_compress_turns(self, turns: List[Dict[str, Any]], new_prompt: str) -> Optional[Dict[str, Any]]:
+        """Detect an unrelated task shift and compress prior turns with `ultracompress auto-compress`.
+
+        Returns the CLI JSON response when prior context was compressed, or None when auto_compress is
+        disabled, the prompt continues the prior topic, or compression does not save enough tokens.
+        """
+        if self.uc_settings.get("mode") == "builtin" or not self.uc_settings.get("auto_compress", True):
+            return None
+        prompt = (new_prompt or "").strip()
+        if not prompt or not turns:
+            return None
+        view = conversation_view(turns, int(self.uc_settings.get("tool_result_chars") or 0), _is_carrier)
+        entries = to_pi_entries(view)
+        if not entries:
+            return None
+        payload: Dict[str, Any] = {
+            "entries": entries,
+            "newPrompt": prompt,
+            "minPriorTokens": int(self.uc_settings.get("auto_compress_min_prior_tokens") or 1500),
+            "threshold": float(self.uc_settings.get("auto_compress_threshold") or 0.65),
+            "minSavingsPct": float(self.uc_settings.get("auto_compress_min_savings_pct") or 25),
+        }
+        try:
+            proc = subprocess.run(
+                [self._binary(), "auto-compress"],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=float(self.uc_settings.get("timeout_seconds") or 30),
+            )
+            if proc.returncode != 0:
+                return None
+            out = json.loads(proc.stdout)
+        except Exception as exc:
+            logger.warning("UltraCompress auto-compress skipped (%s)", exc)
+            return None
+        if not isinstance(out, dict) or not out.get("compressed"):
+            return None
+        self._archive(turns)
+        self.last_uc_report = {
+            "ok": True,
+            "autoCompressed": True,
+            "reason": (out.get("decision") or {}).get("reason"),
+            "savingsPct": out.get("savingsPct"),
+        }
+        return out
+
     def get_status(self) -> Dict[str, Any]:
         status = super().get_status()
         status["ultracompress"] = {"version": __version__, "mode": self.uc_settings.get("mode"),
+                                   "auto_compress": bool(self.uc_settings.get("auto_compress", True)),
                                    "last": self.last_uc_report}
         return status
 

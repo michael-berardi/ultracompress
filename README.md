@@ -9,7 +9,7 @@ including messages no longer in the model's context.
 
 ## Install
 
-Current CLI release: **0.8.3**. Install a prebuilt binary:
+Current CLI release: **0.9.0**. Install a prebuilt binary:
 
 macOS and Linux:
 
@@ -75,6 +75,25 @@ Commands write JSON to stdout and errors to stderr. Compaction requires a safe
 cut before a user turn; it can reject a session that has too little history.
 `compact` and `stats` read Pi sessions. `recall` also reads Claude Code
 transcripts. Adapters provide JSON input for other conversation formats.
+
+## Auto-compress on unrelated task shift
+
+`ultracompress auto-compress` (and dry-run `ultracompress topic-shift`) detects
+deterministically — with zero LLM calls — when a new user prompt starts an
+unrelated task where carrying the prior conversation verbatim wastes tokens.
+When prior context exceeds the minimum token budget (default `1500` tokens) and
+the new prompt has no continuation/anaphoric cues, shared file/symbol/repo
+anchors, or active domain continuity, UltraCompress folds all prior turns
+(`keep:0`) into a compact VCC brief before the new task runs while keeping the
+full raw session searchable via `recall`.
+
+```sh
+ultracompress topic-shift --session session.jsonl --prompt "Write a Python CSV script"
+ultracompress auto-compress --session session.jsonl --prompt "Write a Python CSV script"
+```
+
+Disable in adapters with `autoCompress.enabled: false` or
+`ULTRACOMPRESS_AUTO_COMPRESS=0`.
 
 ## Agent adapters
 

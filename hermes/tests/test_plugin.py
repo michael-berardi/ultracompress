@@ -266,5 +266,41 @@ class RecallTool(EngineFixture):
         self.assertIn("7 s", result["error"])
 
 
+class AutoCompress(unittest.TestCase):
+    def test_auto_compress_turns_calls_cli_and_archives_on_shift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(ultracompress, "load_settings",
+                                   return_value={**ultracompress.DEFAULT_SETTINGS, "archive_dir": tmp, "binary": "/bin/uc"}):
+                eng = ultracompress.UltraCompressEngine()
+            eng.on_session_start("auto-shift")
+            turns = [
+                {"role": "user", "content": "Debug OAuth refresh in src/auth/oauth.ts"},
+                {"role": "assistant", "content": "Checked refreshOAuthToken and Redis cache."},
+            ]
+            answer = {
+                "compressed": True,
+                "summary": "# Session Brief\nOAuth2 work",
+                "savingsPct": 82.0,
+                "decision": {"shouldCompress": True, "reason": "topic_shift", "score": 0.9},
+            }
+            with mock.patch.object(eng, "_binary", return_value="/bin/uc"), \
+                 mock.patch.object(ultracompress.subprocess, "run",
+                                   return_value=_proc(json.dumps(answer))) as run:
+                res = eng.auto_compress_turns(turns, "Write a Python CSV parser")
+            self.assertIsNotNone(res)
+            self.assertTrue(res["compressed"])
+            self.assertEqual(run.call_args[0][0], ["/bin/uc", "auto-compress"])
+            self.assertTrue((Path(tmp) / "auto-shift.jsonl").exists())
+
+    def test_auto_compress_turns_skips_when_disabled(self):
+        with mock.patch.object(ultracompress, "load_settings",
+                               return_value={**ultracompress.DEFAULT_SETTINGS, "auto_compress": False}):
+            eng = ultracompress.UltraCompressEngine()
+        with mock.patch.object(ultracompress.subprocess, "run") as run:
+            res = eng.auto_compress_turns([{"role": "user", "content": "x"}], "Write a CSV parser")
+        self.assertIsNone(res)
+        run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

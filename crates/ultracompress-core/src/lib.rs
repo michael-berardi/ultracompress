@@ -14,6 +14,7 @@ pub(crate) mod recall_claude;
 pub(crate) mod recall_load;
 pub mod sections;
 pub mod snap;
+pub mod topic_shift;
 pub mod transcript;
 pub mod transform;
 
