@@ -1,10 +1,8 @@
 # UltraCompress
 
-> **Built with [Clack v0.3.0](https://github.com/michael-berardi/clack)** — native single-binary compilation with zero `target/` bloat.
-
 [![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultracompress?style=flat-square&label=release)](https://github.com/michael-berardi/ultracompress/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.85%2B-dea584?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
+[![Built with Clack](https://img.shields.io/badge/built%20with-Clack%200.4.0-111111?style=flat-square)](https://github.com/michael-berardi/clack)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?style=flat-square)](#agent-adapters)
 
 **Deterministic local session compaction in milliseconds — zero LLM calls, nothing lost.**
@@ -12,63 +10,52 @@
 [Install](#install) · [First use](#first-use) · [Agent adapters](#agent-adapters) · [Representations and savings](#representations-and-savings) · [Privacy](#privacy) · [Benchmarks](docs/BENCHMARKS.md)
 
 UltraCompress compacts coding-agent conversations into deterministic briefs
-without a model call. A Rust CLI builds the brief; adapters connect it to Pi,
+without a model call. A small native CLI builds the brief; adapters connect it to Pi,
 Claude Code and Hermes Agent. Recall searches the original session on disk,
 including messages no longer in the model's context.
 
 ## Install
 
-Current CLI release: **0.9.0**. Install a prebuilt binary:
-
-macOS and Linux:
-
-```sh
-curl -fsSL https://github.com/michael-berardi/ultracompress/releases/latest/download/install.sh | sh
-```
-
-Windows (PowerShell 5.1 or 7):
-
-```powershell
-irm https://github.com/michael-berardi/ultracompress/releases/latest/download/install.ps1 | iex
-```
-
-What the installers do: they download the release for your platform (macOS: the signed universal zip;
-Linux: a static musl binary for your CPU; Windows: the x86_64 zip), verify its SHA-256 against the
-release `SHA256SUMS` before installing anything, and finish by running `ultracompress --version`.
-On macOS and Linux the binary lives in `~/.ultracompress` (`ULTRACOMPRESS_HOME`) with a shim in
-`~/.local/bin` (`ULTRACOMPRESS_BIN_DIR`); no sudo, no shell-profile edits. On Windows it lives in
-`%LOCALAPPDATA%\UltraCompress` with a `.cmd` shim in its `bin` folder, added to your user `PATH`.
-Needs curl or wget, tar, and sha256sum or shasum (sh), or built-in cmdlets (PowerShell). To update, run
-`ultracompress update` (see [Updates](#updates)) or the same line again. To remove, run `ultracompress update --clean`,
-then delete the install folder and the shim. Pin a version with `ULTRACOMPRESS_VERSION` (for example `0.8.1`).
-
-### From source
-
-Requires Rust 1.85+. From a checkout:
+Prebuilt for macOS on Apple silicon. Download
+`ultracompress-<version>-macos-arm64.tar.gz` and `SHA256SUMS` from the
+[latest release](https://github.com/michael-berardi/ultracompress/releases/latest),
+then run this in the download folder:
 
 ```sh
-cargo install --locked --path crates/ultracompress-cli
+shasum -a 256 -c SHA256SUMS
+tar -xzf ultracompress-*-macos-arm64.tar.gz
+mkdir -p ~/.local/bin && mv ultracompress ~/.local/bin/
+ultracompress --version
 ```
 
-Ensure Cargo's bin directory is on `PATH`. The CLI does not require Node.js or
-an agent installation.
+The archive holds one binary and nothing else. It is Developer ID signed (not
+notarized) and needs no Node.js, runtime or agent installation. Put
+`~/.local/bin` on your `PATH`. To update, repeat these steps with a newer
+release; to remove, delete the binary.
 
-## Updates
+No other prebuilt binaries are published. Elsewhere, build from source; only
+macOS on Apple silicon is tested.
 
-After an interactive command the CLI says when a newer stable release exists:
-`ultracompress update` installs it (SHA-256 verified, one rollback copy),
-`update --check` only reports, `update --skip` hides that version, and
-`update --auto on` turns on automatic installs (off by default). In Pi the
-notice is a footer line and `/ultracompress-update` installs. Hooks, pipes, CI
-and JSON output never show it. Details: [docs/updates.md](docs/updates.md).
+### Build from source
+
+Needs [Clack 0.4.0](https://github.com/michael-berardi/clack) and a C compiler
+(the Xcode Command Line Tools on macOS). From a checkout:
+
+```sh
+clack test .
+clack build --release
+cp .clack-out/ultracompress ~/.local/bin/
+```
+
+The whole CLI is `src/main.cl`. The build writes one file,
+`.clack-out/ultracompress`.
 
 ## Privacy
 
-No telemetry. Compaction, recall and snap frames make no network call; the only
-request is an anonymous update check, at most daily, never from hooks or CI
-(off: `ULTRACOMPRESS_NO_UPDATE_CHECK=1`). Stored locally, owner-only and bounded:
-settings, update state, Pi snapshots and the Hermes recall archive. Remove them
-with `ultracompress update --clean` and the folders listed in [PRIVACY.md](PRIVACY.md).
+No telemetry, and the CLI makes no network request of any kind: compaction,
+recall and snap frames all run on your machine. Stored locally, owner-only and
+bounded: adapter settings, Pi snapshots and the Hermes recall archive. What is
+stored and how to remove it: [PRIVACY.md](PRIVACY.md).
 
 ## First use
 
@@ -197,7 +184,6 @@ Regex is explicit via `--regex` / tool `regex:true`; the command also accepts
 | `/ultracompress-recall <query>` | Current lineage only; `scope:all` adds branches in the same session; JSON options support an explicit other session |
 | `/ultracompress-stats` | Show settings, policy, snapshots, and bridge status |
 | `/snaps` | Inspect pre-compaction snapshots |
-| `/ultracompress-update` | Install the CLI update; `check`, `skip`, `auto on\|off\|status` |
 
 Agent tool: `ultracompress_recall` searches raw history, including turns
 omitted from the active context. The Claude Code plugin registers the same
@@ -235,7 +221,6 @@ the sections and the newest lines stay (`--summary-max-bytes` on the command
 line). An explicit `/ultracompress` is never capped. The brief is deterministic, so
 free-text compaction instructions are not used; the adapter says so once.
 
-`checkForUpdates: false` hides the update footer line.
 Set `overrideDefaultCompaction` to `false` to retain Pi's core compaction.
 The UltraCompress binary can be configured explicitly. Provider image payloads
 are not rewritten.
@@ -246,10 +231,9 @@ migration fallbacks. New installations use the UltraCompress names.
 ## Development
 
 ```sh
-cargo fmt --all -- --check
-cargo test --locked --all-targets -j4
-cargo clippy --locked --all-targets -j4 -- -D warnings
-cargo build --locked --release -j4
+clack test .
+clack verify .
+clack build --release
 cd extension
 npm ci
 npm run typecheck
@@ -270,9 +254,29 @@ python3 -m unittest discover -s hermes/tests -v
 HERMES_AGENT_DIR=~/.hermes/hermes-agent <hermes python> -m unittest discover -s hermes/tests -v
 ```
 
-The Rust CLI is independent of Pi. Its JSON-in/JSON-out contract is usable by
+The CLI is independent of Pi. Its JSON-in/JSON-out contract is usable by
 other harnesses. Offline benchmark scripts are under `scripts/`; live benchmark
 scripts make provider calls and are not required for ordinary unit testing.
+
+## Why Clack
+
+The CLI is written in [Clack](https://github.com/michael-berardi/clack), a small
+systems language that compiles straight to a native binary. It replaced an
+earlier Rust workspace; the commands and their JSON output are unchanged. What
+that gives this project, measured with Clack 0.4.0 on an Apple silicon Mac
+(single runs, so treat them as indicative):
+
+- **One small binary.** The release build is 232 KiB and has no runtime to
+  install, which is what a compaction hook that runs on every turn needs.
+- **Fast builds.** A clean release build takes about 1.8 s with the cache off
+  (`clack build --release --no-cache`), and a rebuild after an edit under 1 s.
+- **No build tree.** The only output in the checkout is
+  `.clack-out/ultracompress`. There is no `target/` directory to grow or clean.
+- **Contracts beside the code.** Limits are written on the function they
+  protect. For example, the token estimate declares
+  `requires { ratio >= 2.0 && ratio <= 8.0 }` and `ensures { result <= chars }`.
+  `clack verify .` reports `23 proved, 201 runtime checked, 126 unproved`:
+  what the compiler cannot prove keeps its runtime check.
 
 ## Measurements and security
 
