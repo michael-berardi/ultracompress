@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CLACK="${CLACK:-$HOME/.local/bin/clack}" ULTRACOMPRESS_NO_UPDATE_CHECK=1
 python3 - <<'PY'
-import json, os, statistics, subprocess, tempfile, time
+import base64, json, math, os, statistics, subprocess, tempfile, time
 from pathlib import Path
 
 def timed(*args):
@@ -59,9 +59,66 @@ with tempfile.TemporaryDirectory(prefix='uc-parity-') as d:
     assert 'Replace twelve settings' in merged['summary'] and 'src/file11.txt' in merged['summary']
     f.write_bytes(original)
     print('PASS deterministic VCC, stats, exact raw edits 12/12, regex 12/12',flush=True)
+    def stdin(exe,cmd,body,*args):
+        data=json.dumps(body,ensure_ascii=False).encode()
+        return json.loads(subprocess.check_output([exe,cmd,*args],input=data))
+    for cmd in ('version','-V','--version'):
+        assert subprocess.check_output([cl,cmd])==b'ultracompress 0.10.1\n'
+    adapter=dict(entries=rows[1:],policy='vcc',vision='off',keepUserTurns=1,smartKeepTail=False)
+    assert stdin(cl,'compact',adapter)==b
+    plan=stdin(cl,'plan',adapter)
+    assert plan==dict({k:v for k,v in b.items() if k!='summary'},dry_run=True)
+    assert plan==json.loads(run(cl,'plan',*flags))
+    assert stdin(cl,'stats',dict(entries=rows))==stats
+    assert not stdin(cl,'compact',adapter,'--keep-default')['details']['explicitKeep']
+    prior=dict(adapter,newPrompt='New task: write a Python script to plot monthly CSV sales as a histogram')
+    decision=stdin(cl,'topic-shift',prior)
+    assert decision['should_compress'] and decision['should_compact'] and decision['compacted'] is None
+    assert decision==stdin(cl,'auto-compress',prior,'--dry-run')
+    assert decision==json.loads(run(cl,'topic-shift','--prompt',prior['newPrompt']))
+    auto=stdin(cl,'auto-compress',prior)
+    assert auto['decision']==decision['decision'] and auto['compacted']['first_kept_entry_id']==''
+    assert auto['compacted']['stats']['kept_messages']==0 and auto['compacted']['summary']
+    assert not stdin(cl,'auto-compress',prior,'--prompt','continue')['should_compress']
+    assert stdin(cl,'auto-compress',prior,'--min-savings-pct','100')['decision']['reason']=='insufficient_savings'
+    assert stdin(cl,'topic-shift',dict(prior,autoCompress=dict(enabled=False)))['decision']['reason']=='disabled'
+    assert stdin(cl,'topic-shift',dict(prior,entries=[]))['decision']['reason']=='insufficient_history'
+    msgs=[dict(role='user',content='hello'),dict(role='toolResult',toolName='read',content='alpha '*3200)]
+    plain=stdin(cl,'transform',dict(messages=msgs))
+    assert plain['no_gain']==[dict(message_index=1,block_index=0)] and not plain['ops']
+    snap=stdin(cl,'transform',dict(messages=msgs,modelVision=True,imageTokensPerFrame=100))
+    assert snap['stats']['snap_ops']==1 and snap['ops'][0]['message_index']==1
+    assert base64.b64decode(snap['ops'][0]['frames'][0]['png_base64']).startswith(b'\x89PNG\r\n\x1a\n')
+    ranked=[dict(type='session',version=3,id='rank',cwd='/repo')]
+    for i,text in enumerate(['alpha '*80+'padding '*800,'beta', 'BETA and alpha', 'alpha','none']):
+        ranked.append(dict(type='message',id=str(i),parentId=str(i-1) if i else None,message=dict(role='user',content=text)))
+    rf=root/'rank.jsonl'; rf.write_text(''.join(json.dumps(row)+'\n' for row in ranked))
+    def rank(exe,*args):
+        return json.loads(subprocess.check_output([exe,'recall','--session',rf,'--format','pi','--query','alpha beta',*args]))
+    full=rank(cl)
+    assert full['total']==4 and full['hits'][0]['entry_id']=='2' and full['hits'][0]['matched_terms']==['alpha','beta']
+    assert rank(cl,'--limit','1')['hits']==full['hits'][:1]
+    assert rank(cl,'--page','2','--limit','2')['hits']==full['hits'][2:]
+    assert stdin(cl,'recall',dict(entries=ranked),'--query','alpha beta')==full
+    claude=[dict(type='user',uuid='u',sessionId='claude',message=dict(role='user',content='only alpha')),
+            dict(type='assistant',uuid='a',parentUuid='u',message=dict(role='assistant',content='beta alpha'))]
+    for fmt in ('auto','claude'):
+        hit=stdin(cl,'recall',claude,'--format',fmt,'--query','alpha beta','--limit','1','--raw')['hits'][0]
+        assert hit['entry_id']=='a' and hit['raw']==claude[1]
+    for payload in [b'{"entries":false}', b'{"entries":[],"smartKeepTail":"false"}', b'not-json']:
+        bad=subprocess.run([cl,'plan'],input=payload,capture_output=True)
+        assert bad.returncode==2 and bad.stderr and not bad.stdout
+    print('PASS stdin compact/plan, topic-shift/auto-compress, transform, BM25 pagination and Claude raw recall',flush=True)
     rt=timed('cargo','build','--quiet','--locked','--release','--target-dir',target)
     disk = int(subprocess.check_output(['du','-sk',target]).split()[0])*1024
     print('Rust clean build %.3fs, isolated per-repo target %d B allocated, binary %d B' % (rt,disk,rust.stat().st_size),flush=True)
+    reference=rank(rust)
+    assert reference['total']==full['total']
+    for expected,actual in zip(reference['hits'],full['hits']):
+        assert actual['entry_id']==expected['entry_id'] and actual['matched_terms']==expected['matched_terms']
+        assert math.isclose(actual['score'],expected['score'],rel_tol=1e-12)
+    assert stdin(rust,'transform',dict(messages=msgs))==plain
+    assert stdin(rust,'topic-shift',prior)['decision']['reason']==decision['decision']['reason']
     ref=json.loads(run(rust,'stats'))
     assert stats==ref,(stats,ref)
     r=json.loads(run(rust,'compact',*flags))
