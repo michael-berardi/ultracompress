@@ -356,8 +356,8 @@ fn main() {
     let args: Vec<String> = std::env::args();
     let mut o = options(&args);
     if o.command == "version" || o.command == "--version" || o.command == "-V" {
-        if o.json { println!("{{\"name\":\"ultracompress\",\"version\":\"0.9.0\"}}"); }
-        else { println!("ultracompress 0.9.0"); }
+        if o.json { println!("{{\"name\":\"ultracompress\",\"version\":\"0.10.0\"}}"); }
+        else { println!("ultracompress 0.10.0"); }
         return;
     }
     if o.command != "stats" && o.command != "compact" && o.command != "recall" {
@@ -673,7 +673,7 @@ fn compact(s: &Session, order: &Vec<usize>, o: &Options) -> String {
     let after = tokens(summary.len(),ratio)+costs[n]-costs[cut];
     let mut savings: f64 = 0.0;
     if before > 0 { savings = (1.0-(after as f64)/(before as f64))*100.0; }
-    let details = format!("{{\"compactor\":\"ultracompress\",\"version\":\"0.9.0\",\"policy\":\"{}\",\"sections\":[{}],\"sourceMessageCount\":{},\"previousSummaryUsed\":{},\"transcriptLines\":{},\"transcriptOmitted\":{},\"budgetCut\":{},\"imageTokensEst\":{},\"explicitKeep\":{}}}",policy,names.join(","),cut,prev.len()>0,b.lines.len()-omitted,omitted,reason,images,o.explicit);
+    let details = format!("{{\"compactor\":\"ultracompress\",\"version\":\"0.10.0\",\"policy\":\"{}\",\"sections\":[{}],\"sourceMessageCount\":{},\"previousSummaryUsed\":{},\"transcriptLines\":{},\"transcriptOmitted\":{},\"budgetCut\":{},\"imageTokensEst\":{},\"explicitKeep\":{}}}",policy,names.join(","),cut,prev.len()>0,b.lines.len()-omitted,omitted,reason,images,o.explicit);
     let metrics = format!("{{\"tokens_before_est\":{},\"tokens_after_est\":{},\"savings_pct\":{},\"summarized_messages\":{},\"kept_messages\":{},\"keep_user_turns_resolved\":{},\"smart_keep_adjusted\":{},\"snap_blocks\":0,\"snap_frames\":0,\"snap_chars_archived\":0,\"chars_per_token\":{},\"calibrated\":{}}}",before,after,savings,cut,n-cut,keep,keep!=o.keep,ratio,calibrated);
     format!("{{\"summary\":{},\"first_kept_entry_id\":{},\"details\":{},\"stats\":{},\"policy\":\"{}\",\"dry_run\":false}}",quote(summary.as_str()),quote(first.as_str()),details,metrics,policy)
 }
