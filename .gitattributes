@@ -1,5 +1,3 @@
-# Legacy Rust sources kept for reference; primary builds use Clack v0.3.0 (.cl)
-*.rs linguist-detectable=false
-*.rs linguist-generated=true
+*.rs linguist-vendored linguist-generated
+crates/** linguist-vendored
 *.cl linguist-language=C
-*.cl linguist-detectable=true
