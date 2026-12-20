@@ -1,0 +1,5 @@
+# Legacy Rust sources kept for reference; primary builds use Clack v0.3.0 (.cl)
+*.rs linguist-vendored
+Cargo.toml linguist-vendored
+Cargo.lock linguist-vendored
+*.cl linguist-language=C
