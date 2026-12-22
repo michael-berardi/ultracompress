@@ -27,19 +27,13 @@ tests and benchmark evidence. Never commit real session logs or credentials.
 
 Adapters carry their own version and change version only when the adapter changes.
 
-On macOS arm64, use a clean checkout whose HEAD is the `v<workspace version>`
-tag. Install the signing certificates and configure a notarytool keychain profile.
-Set `ULTRACOMPRESS_SIGNING_IDENTITY` to the Developer ID Application identity
-and `NOTARY_PROFILE` to the notarytool keychain profile. Optionally set `ULTRACOMPRESS_OUT` to
-an empty output directory (default `./dist/release`). Then run:
+On a Mac with Apple silicon and a Developer ID Application identity in the keychain, from a clean checkout:
 
 ```bash
-CARGO_BUILD_JOBS=4 bash scripts/release.sh
+scripts/build-release.sh
+gh release create v<version> dist/release/*
 ```
 
-The script builds a universal macOS CLI, signs and notarizes its archive,
-packages the integrations, and writes provenance and checksums. There is no
-macOS package installer. `scripts/build-release-cross.sh` builds Linux and
-Windows archives and stamps the installer templates; see its prerequisites
-before running it. Verify signatures, notarization, archive contents and checksums before
-attaching the assets to a release. Do not put credentials in the repository.
+The script builds and signs the archive, adds `install.sh` and `SHA256SUMS`, and
+installs from the result as a test. Always upload the whole folder: the README's
+install command downloads `install.sh` from the latest release. Do not put credentials in the repository.

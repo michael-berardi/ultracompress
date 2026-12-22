@@ -16,13 +16,22 @@ including messages no longer in the model's context.
 
 ## Install
 
-Prebuilt for macOS on Apple silicon. Download
-`ultracompress-<version>-macos-arm64.tar.gz` and `SHA256SUMS` from the
-[latest release](https://github.com/michael-berardi/ultracompress/releases/latest),
+macOS 14+ on Apple silicon:
+
+```sh
+curl -fsSL https://github.com/michael-berardi/ultracompress/releases/latest/download/install.sh | sh
+```
+
+The installer checks the archive's SHA-256, puts the binary in
+`~/.ultracompress` and the command in `~/.local/bin`, without sudo. Run it again
+to update; to remove, delete those two.
+
+By hand: download `ultracompress-<version>-macos-arm64.tar.gz` and `SHA256SUMS`
+from the [latest release](https://github.com/michael-berardi/ultracompress/releases/latest),
 then run this in the download folder:
 
 ```sh
-shasum -a 256 -c SHA256SUMS
+shasum -a 256 --ignore-missing -c SHA256SUMS
 tar -xzf ultracompress-*-macos-arm64.tar.gz
 mkdir -p ~/.local/bin && mv ultracompress ~/.local/bin/
 ultracompress --version
@@ -30,8 +39,7 @@ ultracompress --version
 
 The archive holds one binary and nothing else. It is Developer ID signed (not
 notarized) and needs no Node.js, runtime or agent installation. Put
-`~/.local/bin` on your `PATH`. To update, repeat these steps with a newer
-release; to remove, delete the binary.
+`~/.local/bin` on your `PATH`.
 
 No other prebuilt binaries are published. Elsewhere, build from source; only
 macOS on Apple silicon is tested.

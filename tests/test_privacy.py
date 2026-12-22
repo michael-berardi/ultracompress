@@ -83,13 +83,9 @@ class PrivacyTest(unittest.TestCase):
 
     def test_installers_verify_checksums_before_installing(self):
         sh = _text(ROOT / "scripts" / "install.sh")
-        ps1 = _text(ROOT / "scripts" / "install.ps1")
         self.assertIn("SHA256SUMS", sh)
         self.assertIn("checksum mismatch", sh)
         self.assertRegex(sh, r"sha256sum|shasum")
-        self.assertIn("SHA256SUMS", ps1)
-        self.assertIn("checksum mismatch", ps1)
-        self.assertIn("Get-FileHash", ps1)
 
     def test_readme_privacy_is_short_and_links_the_details(self):
         readme = _text(ROOT / "README.md")
