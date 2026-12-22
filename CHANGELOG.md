@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.7 - 2026-12-22
+
+- Rebuilt on Clack 0.5.2. The program no longer contains the folder of the
+  machine it was built on.
+
 ## 0.9.0 - 2026-12-13
 
 - **Automatic topic-shift compression (`ultracompress auto-compress`, `ultracompress topic-shift`, `crates/ultracompress-core/src/topic_shift.rs`).** Adds deterministic two-sided topic-shift detection that folds stale prior context (`keep:0`) into a compact VCC brief with lossless recall whenever a new prompt starts an unrelated task and saves at least 25% tokens. Tuned across 500 adversarial cases to 0.00% false-positive rate (290/290 TN) and 98.1% recall (206/210 TP).

@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/michael-berardi/ultracompress?style=flat-square&label=release)](https://github.com/michael-berardi/ultracompress/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Built with Clack](https://img.shields.io/badge/built%20with-Clack%200.4.0-111111?style=flat-square)](https://github.com/michael-berardi/clack)
+[![Built with Clack](https://img.shields.io/badge/built%20with-Clack%200.5.2-111111?style=flat-square)](https://github.com/michael-berardi/clack)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?style=flat-square)](#agent-adapters)
 
 **Deterministic local session compaction in milliseconds — zero LLM calls, nothing lost.**
@@ -46,7 +46,7 @@ macOS on Apple silicon is tested.
 
 ### Build from source
 
-Needs [Clack 0.4.0](https://github.com/michael-berardi/clack) and a C compiler
+Needs [Clack 0.5.2](https://github.com/michael-berardi/clack) and a C compiler
 (the Xcode Command Line Tools on macOS). From a checkout:
 
 ```sh
