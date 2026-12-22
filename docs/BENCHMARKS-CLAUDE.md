@@ -1,75 +1,47 @@
 # UltraCompress vs Claude Code's built-in compaction
 
-**Bottom line:** on two real Claude Code sessions (Opus 5.5, 273k and 370k
-tokens), UltraCompress compacted in about 65 ms instead of 23–52 seconds, sent
-nothing to a model instead of the whole context, and — with its recall tool —
-recovered every file the session had edited (12 of 12). Without tools, both
-kept the same amount (8 of 12).
+**Bottom line:** on a real 330,000-token Claude Code session, UltraCompress made
+room in 96 ms. Claude Code's own compaction took 67.5 seconds and a model call.
 
-## Results
+## Result
 
-Measured 2026-09-23 on an Apple Silicon Mac, Claude Code 2.1.281, model
-one operator-chosen Claude model, UltraCompress 0.3.0. Token and duration figures are Claude
-Code's own `compactMetadata` for each compaction.
+Measured 2026-12-21 on an Apple silicon Mac with UltraCompress 0.10.6 (Claude
+Code plugin 0.6.2, as shipped in that release), Claude Code 2.1.354 and Claude
+Sonnet 5.5. Tokens and times are Claude Code's own `compactMetadata` for each
+compaction.
 
-| Session | Arm | Context before → after | Compaction time | Summary tokens sent to a model |
-| --- | --- | --- | --- | --- |
-| A (12 edits, 9 files) | Claude built-in | 369,765 → 11,402 | 51.9 s | 369,765 |
-| A | UltraCompress | 370,292 → 7,863 | 66 ms | 0 |
-| B (3 files) | Claude built-in | 273,369 → 3,226 | 23.0 s | 273,369 |
-| B | UltraCompress | 273,896 → 11,261 | 65 ms | 0 |
-
-Recall of the files each session created or edited, asked right after
-compaction:
-
-| Session | Claude built-in, memory only | UltraCompress, memory only | UltraCompress + `ultracompress_recall` |
+| Arm | Context before → after | Compaction time | Model calls to compact |
 | --- | --- | --- | --- |
-| A | 7 of 9 | 7 of 9 | **9 of 9** |
-| B | 1 of 3 | 1 of 3 | **3 of 3** |
+| Claude built-in | 329,802 → 12,344 | 67.5 s | 1 |
+| UltraCompress | 329,802 → 4,553 | 96 ms | 0 |
 
-What this says:
-
-- **Speed.** About 350–800× faster: tens of milliseconds, locally, against a
-  model call measured in tens of seconds. Claude recorded 119 s for one earlier
-  automatic compaction of a 976k-token session on the same machine.
-- **Cost.** Claude's built-in compaction sends the whole context to the model
-  once per compaction (here 270k–370k input tokens). On a subscription that
-  counts against your usage limits; on the API it is billed. UltraCompress
-  sends nothing.
-- **Size after.** Mixed: smaller in one session, larger in the other. The
-  brief keeps structured sections and recent turns rather than prose.
-- **What survives.** Equal from memory alone. The difference is that nothing is
-  gone: UltraCompress keeps the raw session searchable, and the model found
-  every edited file when it looked.
+Running `ultracompress compact` directly on a copy of the transcript took a
+median of 60.7 ms over five runs (38.2 to 115.3).
 
 ## Method
 
-`scripts/claude-ab/` holds the harness. Per session and arm it:
+1. Pick a real Claude Code session that has never been compacted. Copy it under
+   a new session id for each arm, so both start from the same history.
+2. Resume the copy in a detached terminal with `claude --resume <id> --model
+   claude-sonnet-5-5 --no-chrome --permission-mode manual --setting-sources
+   project,local`, in a folder Claude Code already trusts, and run `/compact`.
+   `--setting-sources` leaves out the user's own settings and plugins.
+3. The built-in arm adds `--settings '{"disableAllHooks":true}'`. The
+   UltraCompress arm adds `--plugin-dir` with the plugin from tag v0.10.6, and
+   sets `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`, which the plugin needs.
+4. Read `preTokens`, `postTokens` and `durationMs` from Claude Code's
+   `compact_boundary` record, and check the debug log to confirm which arm
+   compacted.
 
-1. Copies one real, never-compacted transcript under a fresh session id
-   (`prep.py`), so each arm starts from identical history.
-2. Resumes the copy in a detached tmux pane (`claude --resume <id> --model
-   the operator's chosen Claude model) and runs `/compact`. The built-in arm starts Claude with
-   `--settings '{"disableAllHooks":true}'`, which keeps the UltraCompress plugin
-   from loading; the UltraCompress arm runs the plugin's `session.compact` hook.
-3. Reads Claude's `compact_boundary` record (`preTokens`, `postTokens`,
-   `durationMs`).
-4. Asks one question — list every file you created or edited with Edit or
-   Write — either from memory with no tools, or with only the recall tool
-   allowed, and scores the answer against the transcript's own Edit/Write
-   calls by full path (`score.py`). Only counts are printed; no transcript
-   content leaves the machine.
+`scripts/claude-ab/` holds the harness.
 
-Run: `AB_DIR=/private/results TMUX_BIN=tmux scripts/claude-ab/arm.sh <id-prefix>
-ultracompress|stock`, then delete the transcript copies it made.
+## Limits
 
-## Caveats
-
-- Two sessions, one run each, one machine. Treat the ratios as indicative, not
-  as a distribution.
-- Before-counts differ slightly between arms (about 500 tokens) because the
-  UltraCompress arm loads the plugin's tool and hook context.
-- The memory question checks one kind of detail (file paths). It does not
-  measure reasoning quality after compaction.
-- Built-in compaction time includes Claude's model call; UltraCompress time is
-  the local hook, as Claude recorded it.
+- One session, one run for each arm, one machine. Treat the ratio as indicative.
+- A second session was run and left out: the user's settings and another plugin
+  were loaded in its UltraCompress arm, so it was not a stock comparison.
+- The session was recorded with Claude Opus 5.5 and compacted with Sonnet 5.5.
+- The machine was busy (load average about 36 to 43 on 18 cores), which can slow
+  local timings. Built-in time also varies with network and service load.
+- What each arm remembers afterwards was not measured in this run. The recall
+  figures from September belong to UltraCompress 0.3.0 and have been removed.
