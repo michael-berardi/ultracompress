@@ -271,19 +271,19 @@ scripts make provider calls and are not required for ordinary unit testing.
 The CLI is written in [Clack](https://github.com/michael-berardi/clack), a small
 systems language that compiles straight to a native binary. It replaced an
 earlier Rust workspace; the commands and their JSON output are unchanged. What
-that gives this project, measured with Clack 0.4.0 on an Apple silicon Mac
-(single runs, so treat them as indicative):
+that gives this project, measured with Clack 0.5.2 on an Apple silicon Mac
+that was also doing other work (medians of 5, so expect less on an idle one):
 
-- **One small binary.** The release build is 232 KiB and has no runtime to
+- **One small binary.** The release build is 265 KiB and has no runtime to
   install, which is what a compaction hook that runs on every turn needs.
-- **Fast builds.** A clean release build takes about 1.8 s with the cache off
-  (`clack build --release --no-cache`), and a rebuild after an edit under 1 s.
+- **Fast builds.** A clean release build takes about 3.8 s with the cache off
+  (`clack build --release --no-cache`), and a rebuild after an edit about 2.5 s.
 - **No build tree.** The only output in the checkout is
   `.clack-out/ultracompress`. There is no `target/` directory to grow or clean.
 - **Contracts beside the code.** Limits are written on the function they
   protect. For example, the token estimate declares
   `requires { ratio >= 2.0 && ratio <= 8.0 }` and `ensures { result <= chars }`.
-  `clack verify .` reports `23 proved, 201 runtime checked, 126 unproved`:
+  `clack verify .` reports `32 proved, 307 runtime checked, 7 unproved`:
   what the compiler cannot prove keeps its runtime check.
 
 ## Measurements and security
