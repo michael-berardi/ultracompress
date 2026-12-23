@@ -6,7 +6,9 @@ UltraCompress shortens long coding-agent sessions in milliseconds, without a mod
 
 When a session gets too long, most agents ask the model to summarize it. That takes time, costs money and can lose details. UltraCompress writes a short brief from the session itself: the goal, files, decisions, errors and latest messages. The same session and settings always give the same brief.
 
-On one real session of 330,000 tokens, this took a tenth of a second. Claude Code's own summary took 67 seconds and a model call. [See the test](docs/BENCHMARKS-CLAUDE.md) It works with Claude Code, Pi and Hermes Agent, and is built into Gauss and Steak Pi.
+On one real session of 330,000 tokens, this took a tenth of a second. Claude Code's own summary took 67 seconds and a model call. [See the test](docs/BENCHMARKS-CLAUDE.md).
+
+UltraCompress works with Claude Code, Pi and Hermes Agent, and is built into Gauss and Steak Pi.
 
 ## Install
 
