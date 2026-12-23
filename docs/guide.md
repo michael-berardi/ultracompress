@@ -4,7 +4,7 @@ The details behind the [README](../README.md). New versions are covered in [Upda
 
 ## Install
 
-macOS 14+ on Apple silicon:
+macOS 14+ on Apple silicon, or Linux on x86-64 or ARM:
 
 ```sh
 curl -fsSL https://github.com/michael-berardi/ultracompress/releases/latest/download/install.sh | sh
@@ -14,7 +14,7 @@ The installer checks the archive's SHA-256, puts the binary in
 `~/.ultracompress` and the command in `~/.local/bin`, without sudo. Run it again
 to update; to remove, delete those two.
 
-By hand: download `ultracompress-<version>-macos-arm64.tar.gz` and `SHA256SUMS`
+By hand, on a Mac: download `ultracompress-<version>-macos-arm64.tar.gz` and `SHA256SUMS`
 from the [latest release](https://github.com/michael-berardi/ultracompress/releases/latest),
 then run this in the download folder:
 
@@ -29,8 +29,10 @@ The archive holds one binary and nothing else. It is Developer ID signed (not
 notarized) and needs no Node.js, runtime or agent installation. Put
 `~/.local/bin` on your `PATH`.
 
-No other prebuilt binaries are published. Elsewhere, build from source; only
-macOS on Apple silicon is tested.
+On Linux, use the `linux-x86_64` or `linux-arm64` archive in the same way. The
+Linux program is static, so it runs on any distribution. The last version for
+Windows and Intel Macs is
+[0.9.0](https://github.com/michael-berardi/ultracompress/releases/tag/v0.9.0).
 
 ### Build from source
 

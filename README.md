@@ -12,13 +12,13 @@ UltraCompress works with Claude Code, Pi and Hermes Agent, and is built into Gau
 
 ## Install
 
-You need macOS 14 or newer on Apple silicon.
+You need macOS 14 or newer on Apple silicon, or Linux on x86-64 or ARM.
 
 ```sh
 curl -fsSL https://github.com/michael-berardi/ultracompress/releases/latest/download/install.sh | sh
 ```
 
-Run the same line again to update. On other systems you can [build it yourself](docs/guide.md#build-from-source), but only macOS is tested.
+Run the same line again to update. There is no Windows version; 0.9.0 was the last.
 
 ## Add it to your agent
 
