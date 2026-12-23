@@ -7,8 +7,10 @@ keeps it that way, modelled on Carl's neutrality test.
 Not scanned, by design:
 
 * LICENSE: legal attribution.
-* The ``authors``/``author`` fields of Cargo.toml and plugin.json: package-metadata
-  attribution. The rest of those files is scanned.
+* The ``author`` field of plugin.json: package-metadata attribution. The rest of that
+  file is scanned.
+* docs/BENCHMARKS-CLAUDE.md for model names only: a measurement has to say which model
+  it used.
 * The ``vendor/`` directory if present: third-party code.
 
 A bare word such as ``fallback`` is not a fallback chain by itself. A chain cannot be
@@ -22,10 +24,10 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SHIPPED_DIRS = ["crates", "docs", "scripts", "extension", "hermes", "claude-code", "tests", "test"]
-SHIPPED_FILES = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "PRIVACY.md", "Cargo.toml"]
+SHIPPED_DIRS = ["src", "docs", "scripts", "extension", "hermes", "claude-code", "tests", "test"]
+SHIPPED_FILES = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "PRIVACY.md", "clack.toml"]
 LEGAL = {"LICENSE", "THIRD-PARTY.md"}
-TEXT_EXTENSIONS = {".md", ".rs", ".ts", ".js", ".mjs", ".py", ".toml", ".json", ".sh", ".yml", ".yaml", ".txt"}
+TEXT_EXTENSIONS = {".md", ".cl", ".ts", ".js", ".mjs", ".py", ".toml", ".json", ".sh", ".yml", ".yaml", ".txt"}
 SKIP_DIRS = {"node_modules", "target", ".git", "vendor"}
 
 MODEL_CHOICE = re.compile(
@@ -73,10 +75,11 @@ def _files():
     return out
 
 
-# The repository's own canonical URL is the one allowed use of the owner name, in shipped files.
+# The owner name is allowed only in the canonical URL of this repository, of the compiler it is built with
+# and of the two agents that include it.
 OWN_URL = re.compile(
     r"(?:api\.github\.com/repos|github\.com|img\.shields\.io/github/(?:[\w.-]+/)*?[\w.-]+?)"
-    r"/michael-berardi/ultracompress(?:\.git)?(?![\w.-])")
+    r"/michael-berardi/(?:ultracompress|clack|gauss|steak-pi)(?:\.git)?(?![\w.-])")
 
 
 def _hits(pattern):
@@ -112,7 +115,7 @@ class NeutralityTest(unittest.TestCase):
                 self.assertIsNone(pattern.search(handle.read()))
 
     def test_ships_no_concrete_model_id_or_provider_preference(self):
-        hits = _hits(MODEL_CHOICE)
+        hits = [h for h in _hits(MODEL_CHOICE) if h[0] != os.path.join("docs", "BENCHMARKS-CLAUDE.md")]
         self.assertEqual(hits, [], "Model ids or routes found in shipped files:\n" + "\n".join(f"{f}:{l}: {t}" for f, l, t in hits))
 
     def test_ships_no_person_or_project_name(self):
@@ -142,7 +145,7 @@ class NeutralityTest(unittest.TestCase):
         files = _files()
         self.assertGreater(len(files), 10)
         rel = {os.path.relpath(p, ROOT) for p in files}
-        for required in ("README.md", "Cargo.toml"):
+        for required in ("README.md", "clack.toml", os.path.join("src", "main.cl")):
             self.assertIn(required, rel)
 
 
