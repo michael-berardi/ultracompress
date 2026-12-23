@@ -1,6 +1,8 @@
 <!-- update-contract: v1 -->
 # Updates
 
+> **The current native program has no update command, and it does not look for new versions by itself.** To update UltraCompress, run the [install command](../README.md#install) again. What this page says about the program itself applies to earlier versions, before it was rewritten in Clack. The update notice in the Pi extension relied on that command and does not work with the current program.
+
 UltraCompress tells you when a newer stable release exists and installs it
 with one command. Automatic installs are opt-in and off by default. What the
 check sends and which files it keeps: [PRIVACY.md](../PRIVACY.md).

@@ -1,5 +1,7 @@
 # Privacy and local data
 
+> **The current native program makes no network requests.** What this page says about its update command and daily check applies to earlier versions, before it was rewritten in Clack. The update notice in the Pi extension relied on that command and does not work with the current program.
+
 UltraCompress builds the brief locally in a Rust binary, with no model call and
 no telemetry: no analytics, crash reports, account, install ID or machine
 fingerprint, and no dependency that reports on its own. The [README](README.md#privacy)
