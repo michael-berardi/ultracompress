@@ -5,7 +5,7 @@
 # and puts `ultracompress` on your PATH. No sudo, no shell-profile edits; re-running upgrades in place.
 # Layout: $ULTRACOMPRESS_HOME/ultracompress plus a shim in $ULTRACOMPRESS_BIN_DIR.
 # Environment: ULTRACOMPRESS_HOME (default ~/.ultracompress), ULTRACOMPRESS_BIN_DIR (default ~/.local/bin),
-# ULTRACOMPRESS_VERSION (default: latest, e.g. 0.10.9), ULTRACOMPRESS_RELEASE_BASE (download base override, used by tests).
+# ULTRACOMPRESS_VERSION (default: latest, e.g. 0.10.10), ULTRACOMPRESS_RELEASE_BASE (download base override, used by tests).
 set -eu
 
 REPO="https://github.com/michael-berardi/ultracompress"

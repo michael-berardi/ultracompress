@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.10 - 2026-12-23
+
+- Rebuilt on Clack 0.6.2. Decimal numbers are rounded after each step again, as before Clack 0.6. The commands are the same.
+
 ## 0.10.9 - 2026-12-23
 
 - Rebuilt on Clack 0.6.1. The commands and their output are the same.
