@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Isolate build artifacts; timings include process startup. Requires Python 3 and Cargo.
+# Isolate build artifacts; timings include process startup. Requires Python 3.11+.
+# ULTRACOMPRESS_REFERENCE: the program of the last release (required), which the new build is compared with.
 set -euo pipefail
+[ -x "${ULTRACOMPRESS_REFERENCE:-}" ] || { echo "set ULTRACOMPRESS_REFERENCE to the program of the last release" >&2; exit 1; }
+ULTRACOMPRESS_REFERENCE="$(cd "$(dirname "$ULTRACOMPRESS_REFERENCE")" && pwd)/$(basename "$ULTRACOMPRESS_REFERENCE")"
+export ULTRACOMPRESS_REFERENCE
 cd "$(dirname "$0")/.."
 export CLACK="${CLACK:-$HOME/.local/bin/clack}" ULTRACOMPRESS_NO_UPDATE_CHECK=1
 python3 - <<'PY'
@@ -17,8 +21,7 @@ def local_bytes():
 
 with tempfile.TemporaryDirectory(prefix='uc-parity-') as d:
     root = Path(d)
-    target = root/'target'
-    rust = target/'release'/'ultracompress'
+    reference_bin = Path(os.environ['ULTRACOMPRESS_REFERENCE'])
     cl = root/'ultracompress'
     before = local_bytes()
     ct = timed(os.environ['CLACK'],'build','--release','--no-cache','-o',cl,'.')
@@ -59,11 +62,23 @@ with tempfile.TemporaryDirectory(prefix='uc-parity-') as d:
     assert 'Replace twelve settings' in merged['summary'] and 'src/file11.txt' in merged['summary']
     f.write_bytes(original)
     print('PASS deterministic VCC, stats, exact raw edits 12/12, regex 12/12',flush=True)
+    # Positions found in the lower-cased text have to fit the original (İ is longer in lower case), and spaces that are not ASCII are content.
+    spaced=[dict(role='user',content='\u00a0indented\u3000'),dict(role='user',content='İ'*400+' '+'a'*400+' needle tail'),dict(role='user',content='next')]
+    def piped(exe,cmd,*args):
+        return json.loads(subprocess.check_output([exe,cmd,*args],input=json.dumps(spaced).encode()))
+    hit=piped(cl,'recall','--query','needle','--snippet-bytes','128')['hits']
+    assert len(hit)==1 and 'needle' in hit[0]['snippet'],hit
+    for args in (['recall','--query','needle','--snippet-bytes','128'],['compact','--keep','1']):
+        old,new=[json.loads(json.dumps(piped(exe,*args)).replace(v,'VERSION')) for exe,v in ((reference_bin,subprocess.check_output([reference_bin,'version']).decode().split()[1]),(cl,subprocess.check_output([cl,'version']).decode().split()[1]))]
+        assert old==new,(args,old,new)
+    print('PASS text beyond ASCII, as in the last release',flush=True)
     def stdin(exe,cmd,body,*args):
         data=json.dumps(body,ensure_ascii=False).encode()
         return json.loads(subprocess.check_output([exe,cmd,*args],input=data))
+    import tomllib
+    version=tomllib.loads(Path('clack.toml').read_text())['package']['version']
     for cmd in ('version','-V','--version'):
-        assert subprocess.check_output([cl,cmd])==b'ultracompress 0.10.1\n'
+        assert subprocess.check_output([cl,cmd]).decode()==f'ultracompress {version}\n'
     adapter=dict(entries=rows[1:],policy='vcc',vision='off',keepUserTurns=1,smartKeepTail=False)
     assert stdin(cl,'compact',adapter)==b
     plan=stdin(cl,'plan',adapter)
@@ -109,22 +124,19 @@ with tempfile.TemporaryDirectory(prefix='uc-parity-') as d:
         bad=subprocess.run([cl,'plan'],input=payload,capture_output=True)
         assert bad.returncode==2 and bad.stderr and not bad.stdout
     print('PASS stdin compact/plan, topic-shift/auto-compress, transform, BM25 pagination and Claude raw recall',flush=True)
-    rt=timed('cargo','build','--quiet','--locked','--release','--target-dir',target)
-    disk = int(subprocess.check_output(['du','-sk',target]).split()[0])*1024
-    print('Rust clean build %.3fs, isolated per-repo target %d B allocated, binary %d B' % (rt,disk,rust.stat().st_size),flush=True)
-    reference=rank(rust)
+    reference=rank(reference_bin)
     assert reference['total']==full['total']
     for expected,actual in zip(reference['hits'],full['hits']):
         assert actual['entry_id']==expected['entry_id'] and actual['matched_terms']==expected['matched_terms']
         assert math.isclose(actual['score'],expected['score'],rel_tol=1e-12)
-    assert stdin(rust,'transform',dict(messages=msgs))==plain
-    assert stdin(rust,'topic-shift',prior)['decision']['reason']==decision['decision']['reason']
-    ref=json.loads(run(rust,'stats'))
+    assert stdin(reference_bin,'transform',dict(messages=msgs))==plain
+    assert stdin(reference_bin,'topic-shift',prior)['decision']['reason']==decision['decision']['reason']
+    ref=json.loads(run(reference_bin,'stats'))
     assert stats==ref,(stats,ref)
-    r=json.loads(run(rust,'compact',*flags))
+    r=json.loads(run(reference_bin,'compact',*flags))
     assert b['summary']==r['summary'] and b['first_kept_entry_id']==r['first_kept_entry_id']
-    assert json.loads(run(rust,'recall',*regex))['total']==12
-    for exe,name in [(cl,'Clack'),(rust,'Rust')]:
+    assert json.loads(run(reference_bin,'recall',*regex))['total']==12
+    for exe,name in [(cl,'New'),(reference_bin,'Last release')]:
         times=[]
         for _ in range(15):
             t=time.perf_counter(); run(exe,'compact',*flags); times.append(1000*(time.perf_counter()-t))

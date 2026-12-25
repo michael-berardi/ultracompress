@@ -1,4 +1,4 @@
-// UltraCompress 0.10.10: local, deterministic VCC compaction and raw history search.
+// UltraCompress 0.10.11: local, deterministic VCC compaction and raw history search.
 // Only compact() applies compaction boundaries. Recall always uses the originals.
 fn fail(reason: &str) {
     eprintln!("ultracompress: {}", reason);
@@ -74,7 +74,7 @@ fn either(v: &Json, a: &str, b: &str) -> String {
     string(v,b)
 }
 fn classify(s: &str) -> String {
-    let t = s.trim();
+    let t = s.trim_ascii();
     if t.len() == 0 { return "empty".to_string(); }
     if (t.starts_with("{") || t.starts_with("[")) && std::json::parse(t.as_str()).is_ok() { return "json".to_string(); }
     "text".to_string()
@@ -85,7 +85,7 @@ fn role_name(s: &str) -> String {
     "other".to_string()
 }
 fn tool_kind(name: &str) -> String {
-    let key = format!("|{}|",name.trim().to_lowercase());
+    let key = format!("|{}|",name.trim_ascii().to_ascii_lowercase());
     if "|edit|multiedit|multi_edit|notebookedit|patch|apply_patch|str_replace|str_replace_editor|str_replace_based_edit_tool|edit_file|replace|".contains(key.as_str()) { return "Modified".to_string(); }
     if "|write|write_file|create_file|create|".contains(key.as_str()) { return "Created".to_string(); }
     if "|read|read_file|view|view_file|cat|readfile|read_file_content|".contains(key.as_str()) { return "Read".to_string(); }
@@ -170,8 +170,8 @@ fn options(args: &Vec<String>) -> Options {
             let v = args[i].as_str();
             i += 1;
             if flag == "--session" { o.session = v.to_string(); }
-            else if flag == "--policy" { o.policy = v.to_lowercase(); }
-            else if flag == "--vision" { o.vision = v.to_lowercase(); }
+            else if flag == "--policy" { o.policy = v.to_ascii_lowercase(); }
+            else if flag == "--vision" { o.vision = v.to_ascii_lowercase(); }
             else if flag == "--snap-min-chars" { o.snap_min = decimal(v); }
             else if flag == "--image-tokens-per-frame" { o.image_cost = decimal(v); }
             else if flag == "--cols" { o.cols = decimal(v); }
@@ -190,7 +190,7 @@ fn options(args: &Vec<String>) -> Options {
             else if flag == "--tool-name" { o.tool = v.to_string(); }
             else if flag == "--after-entry" { o.after = v.to_string(); }
             else if flag == "--before-entry" { o.before = v.to_string(); }
-            else if flag == "--format" { o.format = v.to_lowercase(); }
+            else if flag == "--format" { o.format = v.to_ascii_lowercase(); }
             else if flag == "--page" { o.page = decimal(v); }
             else if flag == "--per-page" || flag == "--limit" { o.per = decimal(v); }
             else if flag == "--snippet-bytes" { o.snippet = decimal(v); }
@@ -357,7 +357,7 @@ fn settings(o: &mut Options, s: &mut Session, v: &Json) {
 }
 fn load(text: &str, o: &mut Options, s: &mut Session) {
     let stdin = o.session.len() == 0 || o.session == "-";
-    if stdin || text.trim().starts_with("[") {
+    if stdin || text.trim_ascii().starts_with("[") {
         let result = std::json::parse(text);
         if result.is_ok() {
             let v: Json = result.unwrap();
@@ -374,13 +374,13 @@ fn load(text: &str, o: &mut Options, s: &mut Session) {
             }
             if !v.get("entries").is_null() || !v.get("messages").is_null() { fail("entries or messages must be an array"); }
             if !v.is_object() || (v.get("type").is_null() && v.get("role").is_null()) { fail("expected entries or a message array"); }
-        } else if stdin && !text.trim().contains("\n") { fail("bad stdin JSON"); }
+        } else if stdin && !text.trim_ascii().contains("\n") { fail("bad stdin JSON"); }
     }
     let empty: Json = std::json::parse("{}").unwrap();
     settings(&mut *o,&mut *s,&empty);
     let lines: Vec<String> = text.split("\n");
     for i in 0..lines.len() {
-        let line = lines[i].trim();
+        let line = lines[i].trim_ascii();
         if line.len() == 0 { continue; }
         match std::json::parse(line.as_str()) {
             Ok(v) => { let row: Json = v; add_row(&mut *s,&row,&*o); },
@@ -458,8 +458,8 @@ fn main() {
     let args: Vec<String> = std::env::args();
     let mut o = options(&args);
     if o.command == "version" || o.command == "--version" || o.command == "-V" {
-        if o.json { println!("{{\"name\":\"ultracompress\",\"version\":\"0.10.10\"}}"); }
-        else { println!("ultracompress 0.10.10"); }
+        if o.json { println!("{{\"name\":\"ultracompress\",\"version\":\"0.10.11\"}}"); }
+        else { println!("ultracompress 0.10.11"); }
         return;
     }
     if !"|stats|compact|plan|recall|auto-compress|topic-shift|transform|frames|".contains(format!("|{}|",o.command).as_str()) {
@@ -583,7 +583,7 @@ fn recall(s: &Session, order: &Vec<usize>, o: &Options) -> String {
     let bytes = o.query.as_bytes();
     let mut chars: usize = 0;
     for i in 0..o.query.len() { if bytes[i] < 128 || bytes[i] >= 192 { chars += 1; } }
-    if o.query.trim().len() == 0 || chars > 512 { fail("query must be 1..512 characters"); }
+    if o.query.trim_ascii().len() == 0 || chars > 512 { fail("query must be 1..512 characters"); }
     if o.regex && o.exact { fail("--regex and --exact cannot be combined"); }
     if o.per < 1 || o.per > 20 || o.page < 1 || o.page > 1000000 { fail("invalid page or per-page"); }
     if o.snippet < 128 || o.snippet > 4000 || o.max_output < 1024 || o.max_output > 32000 { fail("invalid output budget"); }
@@ -606,7 +606,7 @@ fn recall(s: &Session, order: &Vec<usize>, o: &Options) -> String {
     let mut df: Vec<usize> = Vec::new();
     let mut tools: Map<String,String> = Map::new();
     if !o.regex && !o.exact {
-        let parts: Vec<String> = std::regex::replace_all("\\s+",o.query.to_lowercase().as_str()," ").split(" ");
+        let parts: Vec<String> = std::regex::replace_all("\\s+",o.query.to_ascii_lowercase().as_str()," ").split(" ");
         for part in parts { if part.len() > 0 { queries.push(part); df.push(0); } }
         if queries.len() == 0 { fail("empty query"); }
     }
@@ -647,7 +647,7 @@ fn recall(s: &Session, order: &Vec<usize>, o: &Options) -> String {
             }
         } else if o.exact { pos = text.find(o.query.as_str()).unwrap_or(pos); }
         else {
-            let folded = text.to_lowercase();
+            let folded = text.to_ascii_lowercase();
             for j in 0..queries.len() {
                 let offset = folded.find(queries[j].as_str()).unwrap_or(folded.len());
                 let count = count_term(folded.as_str(),queries[j].as_str(),offset);
@@ -723,10 +723,10 @@ fn extract(s: &Session, live: &Vec<usize>, cut: usize, prev: &str) -> Brief {
     let mut num: usize = 0;
     for i in 0..cut {
         let row = &s.rows[live[i]];
-        let text = row.text.trim();
+        let text = row.text.trim_ascii();
         if row.role == "user" && text.len() > 0 {
             if b.goal.len() == 0 { b.goal.push(clip(text.as_str(),1400)); }
-            let lower = text.to_lowercase();
+            let lower = text.to_ascii_lowercase();
             if lower.contains("always ") || lower.contains("never ") || lower.contains("prefer ") || lower.contains("do not ") { touch(&mut b.prefs,clip(text.as_str(),220).as_str(),8); }
         }
         if (row.role == "user" || row.role == "assistant") && text.len() > 0 {
@@ -774,9 +774,9 @@ fn extract(s: &Session, live: &Vec<usize>, cut: usize, prev: &str) -> Brief {
             let mut hits: usize = 0;
             for line in parts {
                 if line.len() > 240 { continue; }
-                let lower = line.trim().to_lowercase();
+                let lower = line.trim_ascii().to_ascii_lowercase();
                 if lower.contains("error:") || lower.contains("error[") || lower.contains("fatal:") || lower.starts_with("warn") || lower.contains("failed") || lower.contains("exit code") {
-                    touch(&mut b.facts,line.trim().as_str(),10); hits += 1;
+                    touch(&mut b.facts,line.trim_ascii().as_str(),10); hits += 1;
                     if hits == 4 { break; }
                 }
             }
@@ -882,12 +882,12 @@ fn compact(s: &Session, order: &Vec<usize>, o: &Options) -> String {
     section(&mut core,&mut names,"Outstanding Context",&b.pending);
     section(&mut core,&mut names,"User Preferences",&b.prefs);
     let mut omitted = excess(b.lines.len(),120);
-    let mut summary = core.trim().to_string();
+    let mut summary = core.trim_ascii().to_string();
     while omitted < b.lines.len() {
         let mut body = String::new();
         if omitted > 0 { body.push_str(format!("- ({} earlier lines omitted; full history recoverable via ultracompress_recall)\n",omitted)); }
         for j in omitted..b.lines.len() { body.push_str(b.lines[j].as_str()); body.push_str("\n"); }
-        let candidate = format!("{}[Transcript]\n{}",core,body.trim());
+        let candidate = format!("{}[Transcript]\n{}",core,body.trim_ascii());
         if o.budget == 0 || candidate.len() <= o.budget {
             summary = candidate; names.push(quote("Transcript")); break;
         }
@@ -898,7 +898,7 @@ fn compact(s: &Session, order: &Vec<usize>, o: &Options) -> String {
     let after = tokens(summary.len(),ratio)+costs[n]-costs[cut];
     let mut savings: f64 = 0.0;
     if before > 0 { savings = (1.0-(after as f64)/(before as f64))*100.0; }
-    let details = format!("{{\"compactor\":\"ultracompress\",\"version\":\"0.10.10\",\"policy\":\"{}\",\"sections\":[{}],\"sourceMessageCount\":{},\"previousSummaryUsed\":{},\"transcriptLines\":{},\"transcriptOmitted\":{},\"budgetCut\":{},\"imageTokensEst\":{},\"explicitKeep\":{}}}",policy,names.join(","),cut,prev.len()>0,b.lines.len()-omitted,omitted,reason,images,o.explicit);
+    let details = format!("{{\"compactor\":\"ultracompress\",\"version\":\"0.10.11\",\"policy\":\"{}\",\"sections\":[{}],\"sourceMessageCount\":{},\"previousSummaryUsed\":{},\"transcriptLines\":{},\"transcriptOmitted\":{},\"budgetCut\":{},\"imageTokensEst\":{},\"explicitKeep\":{}}}",policy,names.join(","),cut,prev.len()>0,b.lines.len()-omitted,omitted,reason,images,o.explicit);
     let metrics = format!("{{\"tokens_before_est\":{},\"tokens_after_est\":{},\"savings_pct\":{},\"summarized_messages\":{},\"kept_messages\":{},\"keep_user_turns_resolved\":{},\"smart_keep_adjusted\":{},\"snap_blocks\":0,\"snap_frames\":0,\"snap_chars_archived\":0,\"chars_per_token\":{},\"calibrated\":{}}}",before,after,savings,cut,n-cut,keep,keep!=o.keep,ratio,calibrated);
     if o.command == "plan" {
         return format!("{{\"first_kept_entry_id\":{},\"details\":{},\"stats\":{},\"policy\":\"{}\",\"dry_run\":true}}",quote(first.as_str()),details,metrics,policy);
@@ -990,7 +990,7 @@ fn scan(v: &mut Vocabulary, text: &str) {
     if text.len() > 8192 {
         sample = format!("{} {}",clip(text,4096),text.slice(boundary(text,text.len()-4096),text.len()));
     }
-    let lower = sample.to_lowercase();
+    let lower = sample.to_ascii_lowercase();
     let paths: Vec<String> = std::regex::replace_all("[^a-z0-9_./~-]+",lower.as_str()," ").split(" ");
     for path in paths {
         if path.len() < 3 || path.len() > 512 { continue; }
@@ -1040,7 +1040,7 @@ fn detect(s: &Session, order: &Vec<usize>, o: &Options) -> Decision {
         prior: 0, turns: 0, weighted: 0.0, recent: 0.0, specific: 0.0, count: 0, content: 0,
         anchors: Vec::new(), domains: Vec::new(), fresh: Vec::new(), old: 0, conflict: false, switch_task: false, soft: false };
     if !o.enabled { return d; }
-    let prompt = o.prompt.trim().to_lowercase();
+    let prompt = o.prompt.trim_ascii().to_ascii_lowercase();
     if prompt.len() == 0 || prompt.starts_with("/") { d.reason = "empty_or_command".to_string(); return d; }
     let start = live_start(s,order);
     let mut live: Vec<usize> = Vec::new();
@@ -1051,7 +1051,7 @@ fn detect(s: &Session, order: &Vec<usize>, o: &Options) -> Decision {
         let r = &s.rows[order[i]];
         if r.role.len() == 0 { continue; }
         live.push(order[i]); total += r.chars;
-        let text = r.text.trim();
+        let text = r.text.trim_ascii();
         if r.role != "assistant" && r.role != "toolResult" && (text.starts_with("[compacted:") || text.starts_with("[Session Goal]") || text.starts_with("The conversation history before this point was compacted") || text.starts_with("<compaction_summary>") || text.starts_with("[Context compacted")) { continue; }
         if r.role == "user" { d.turns += 1; }
         if r.role == "assistant" { assistant = true; }

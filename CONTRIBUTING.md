@@ -4,13 +4,13 @@ Issues and focused pull requests are welcome.
 
 ## Development
 
-Requirements: Rust 1.85+, Node.js 22.19+, and Pi 0.85.x or 1.0.4+ for extension smoke tests.
+Requirements: [Clack](https://github.com/michael-berardi/clack) (the version in the [guide](docs/guide.md#build-from-source)),
+Python 3.11+, and Node.js 22.19+ with Pi 0.85.x or 1.0.4+ for extension smoke tests.
 
 ```bash
-cargo fmt --all -- --check
-cargo test --all-targets -j4
-cargo clippy --all-targets -j4 -- -D warnings
-cargo build --release -j4
+clack test --release .
+python3 -m unittest discover -s tests
+ULTRACOMPRESS_REFERENCE=/path/to/last/ultracompress tests/clack_parity.sh
 
 cd extension
 npm ci
@@ -18,6 +18,9 @@ npm audit
 npm test
 npm run typecheck
 ```
+
+`ULTRACOMPRESS_REFERENCE` is the program of the last release: unpack the archive for your
+computer from the [releases](https://github.com/michael-berardi/ultracompress/releases) page.
 
 Keep behavior deterministic, preserve raw-history recall, and ensure every
 transform is measured before it replaces text. New compaction behavior needs
