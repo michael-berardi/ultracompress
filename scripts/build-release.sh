@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds every file of a release into dist/release: the signed ultracompress-<version>-macos-arm64.tar.gz, the Linux
-# archives, the names older copies update from, install.sh and SHA256SUMS. Needs a running Docker for Linux. Then it installs from that folder into a throwaway HOME, so a release whose installer does not
+# archives, the names older copies update from, install.sh and SHA256SUMS. Needs Linack or a running Docker for Linux. Then it installs from that folder into a throwaway HOME, so a release whose installer does not
 # match its archive never gets out. Release only what this script built, and upload the whole folder:
 #   scripts/build-release.sh && gh release create v<version> dist/release/*
 # Environment: CLACK_BIN, CODESIGN_IDENTITY (default: the Developer ID Application identity in the keychain),
@@ -40,7 +40,7 @@ if strings -a "$BIN" | grep -qF "$HOME"; then die "the binary contains the path 
 
 ARCHIVE="$NAME-$VERSION-macos-arm64.tar.gz"
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/$ARCHIVE" -C "$WORK/stage" "$NAME"
-# Linux, for both CPUs, built and tested in a container.
+# Linux, for both CPUs, built and tested in a Linux container.
 scripts/build-linux.sh "$WORK/linux"
 for arch in arm64 x86_64; do
   COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT/$NAME-$VERSION-linux-$arch.tar.gz" -C "$WORK/linux/$arch" "$NAME"
@@ -69,7 +69,13 @@ if ! trial "$PWD/$OUT" || ! trial "$PWD/$OUT"; then cat "$WORK/log" >&2; die "in
 [ "$("$WORK/home/.local/bin/$NAME" --version)" = "$NAME $VERSION" ] || die "install.sh installed another version"
 cp "$OUT"/* "$WORK/bad/"; printf x >> "$WORK/bad/$ARCHIVE"
 if trial "$WORK/bad"; then die "install.sh accepted a changed archive"; fi
-docker run --rm -v "$PWD/$OUT:/release:ro" -e ULTRACOMPRESS_RELEASE_BASE=file:///release alpine:3.20 sh -euc \
+# Linack on a Mac when it is installed, else Docker. LINUX_RUNNER=docker or linack chooses.
+RUNNER="${LINUX_RUNNER:-}"
+if [ -z "$RUNNER" ]; then
+  RUNNER=docker
+  if [ "$(uname -s)" = Darwin ] && command -v linack >/dev/null 2>&1; then RUNNER=linack; fi
+fi
+"$RUNNER" run --rm -v "$PWD/$OUT:/release:ro" -e ULTRACOMPRESS_RELEASE_BASE=file:///release alpine:3.20 sh -euc \
   'apk add -q --no-cache curl; sh /release/install.sh >/dev/null; [ "$("$HOME/.local/bin/'"$NAME"'" --version)" = "'"$NAME $VERSION"'" ]' ||
   die "install.sh cannot install this release on Linux"
 echo "Release files in $OUT:"; cat "$OUT/SHA256SUMS"
