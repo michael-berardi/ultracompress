@@ -1,3 +1,5 @@
 *.rs linguist-vendored linguist-generated
 crates/** linguist-vendored
 *.cl linguist-language=C
+extension/** linguist-vendored
+claude-code/** linguist-vendored
