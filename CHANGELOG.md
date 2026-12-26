@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.12 - 2026-12-25
+
+- Rebuilt on Clack 0.10.0. The commands work as before.
+
 ## 0.10.11 - 2026-12-25
 
 - Rebuilt on Clack 0.9.0. The commands work as before.

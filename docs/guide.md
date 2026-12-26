@@ -36,7 +36,7 @@ Windows and Intel Macs is
 
 ### Build from source
 
-Needs [Clack 0.9.0](https://github.com/michael-berardi/clack) and a C compiler
+Needs [Clack 0.10.0](https://github.com/michael-berardi/clack) and a C compiler
 (the Xcode Command Line Tools on macOS). From a checkout:
 
 ```sh
