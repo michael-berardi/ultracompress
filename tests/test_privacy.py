@@ -76,7 +76,7 @@ class PrivacyTest(unittest.TestCase):
         privacy = _section(readme, "\n## Privacy\n")
         lines = [line for line in privacy.splitlines() if line.strip()]
         self.assertLessEqual(len(lines), 6, privacy)
-        for phrase in ("No telemetry", "no network requests", "Stored locally", "(PRIVACY.md)"):
+        for phrase in ("Zero telemetry", "zero network requests", "local settings", "(PRIVACY.md)"):
             self.assertIn(phrase, privacy)
 
     def test_privacy_md_states_the_details(self):
